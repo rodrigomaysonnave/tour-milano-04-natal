@@ -1118,7 +1118,7 @@ for(const e of['pointerup','touchend','click','keydown'])addEventListener(e,x=>{
 let soltaEntrada;const escolha=new Promise(r=>soltaEntrada=r)
 const semEntrada=()=>{$('entrada').hidden=true;soltaEntrada()}
 if(som.tem&&T.musica?.inicio!=='botao'){$('entrada').hidden=false;$('nomeEntrada').textContent=T.nome;if(!$('logo').hidden){$('logoEntrada').src=$('logo').src;$('logoEntrada').hidden=false};setTimeout(()=>$('comSom').focus(),50)}else soltaEntrada()
-$('comSom').onclick=()=>{quisSom=true;som.ligar(true);som.acordar();moveSozinho();semEntrada()};$('semSom').onclick=()=>{quisSom=true;moveSozinho();semEntrada()}
+$('comSom').onclick=()=>{quisSom=true;som.ligar(true);som.acordar();semEntrada()};$('semSom').onclick=()=>{quisSom=true;semEntrada()}
 // passeio automático
 const TOCAR='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',PAUSA='<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>'
 const passeio=new Passeio(visor,{som,ocupado:()=>$('cartao').open,mudou:(e,i,ps,chegou)=>{
@@ -1159,8 +1159,8 @@ function baixarPdf(u,t){const a=document.createElement('a');a.href=u;a.download=
 function abrirPdf(u){if(u.startsWith('data:')){const b=atob(u.slice(u.indexOf(',')+1)),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);u=URL.createObjectURL(new Blob([a],{type:'application/pdf'}));setTimeout(()=>URL.revokeObjectURL(u),6e5)}open(u,'_blank')}
 $('cartao').addEventListener('close',()=>{$('cartao').querySelector('.m').replaceChildren();$('cartao').onkeydown=null;som.segurar('cartao',false)});$('cartao').addEventListener('click',e=>{if(e.target===$('cartao'))$('cartao').close()});$('fechar').onclick=()=>$('cartao').close()
 // mover com o celular: a câmera acompanha o aparelho. Quem arrasta a foto muda o rumo e o celular continua a partir dali
-let move=null,tentouMove=false
-function movendo(e){if(e.alpha==null)return;move.viu=true;const R=Math.PI/180,a=e.alpha*R,b=e.beta*R,g=e.gamma*R,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g)
+let move=null
+function movendo(e){if(e.alpha==null)return;const R=Math.PI/180,a=e.alpha*R,b=e.beta*R,g=e.gamma*R,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g)
  const x=-(ca*sg+sa*sb*cg),y=-(sa*sg-ca*sb*cg),z=-cb*cg,rumo=Math.atan2(x,y)/R,olha=Math.asin(Math.max(-1,Math.min(1,z)))/R,v=visor.vista
  if(visor.trans||visor.anim||visor.planetando){move.d=null;return}
  if(move.d==null)move.d=angulo(v.yaw-rumo);else if(move.u!=null&&Math.abs(angulo(v.yaw-move.u))>.05)move.d=angulo(move.d+v.yaw-move.u)
@@ -1169,10 +1169,7 @@ async function ligarMove(on){
  if(on&&typeof DeviceOrientationEvent.requestPermission==='function'){try{if(await DeviceOrientationEvent.requestPermission()!=='granted')return}catch{return}}
  if(on){move={d:null,u:null};visor.girar(false);addEventListener('deviceorientation',movendo)}else{removeEventListener('deviceorientation',movendo);move=null}
  $('bMove').classList.toggle('on',on);$('bMove').setAttribute('aria-pressed',on)}
-$('bMove').hidden=!('DeviceOrientationEvent' in window)||!matchMedia('(pointer:coarse)').matches;$('bMove').onclick=()=>{tentouMove=true;ligarMove(!move)}
-// já começa ligado: no Android sozinho; no iPhone a permissão só pode ser pedida num toque (a resposta do som ou o primeiro toque na foto)
-async function moveSozinho(){if(tentouMove||$('bMove').hidden||visor.calmo)return;tentouMove=true;await ligarMove(true);const m=move;if(m)setTimeout(()=>{if(move===m&&!m.viu&&!vr){ligarMove(false);if(T.config.autogiro&&passeio.estado==='parado')visor.girar(true)}},2500)}
-if($('entrada').hidden){if(typeof window.DeviceOrientationEvent?.requestPermission==='function')addEventListener('click',e=>{if(!e.target.closest?.('#bMove,#bOculos'))moveSozinho()},{once:true});else escolha.then(moveSozinho)}
+$('bMove').hidden=!('DeviceOrientationEvent' in window)||!matchMedia('(pointer:coarse)').matches;$('bMove').onclick=()=>ligarMove(!move)
 // óculos de realidade virtual (tipo Cardboard): tela dividida, a cena segue o celular e a pessoa anda olhando 1,6 s para a seta
 let vr=null
 const olhos=[...document.querySelectorAll('#vr .olho')]
