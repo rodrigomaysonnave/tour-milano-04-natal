@@ -1118,7 +1118,7 @@ for(const e of['pointerup','touchend','click','keydown'])addEventListener(e,x=>{
 let soltaEntrada;const escolha=new Promise(r=>soltaEntrada=r)
 const semEntrada=()=>{$('entrada').hidden=true;soltaEntrada()}
 if(som.tem&&T.musica?.inicio!=='botao'){$('entrada').hidden=false;$('nomeEntrada').textContent=T.nome;if(!$('logo').hidden){$('logoEntrada').src=$('logo').src;$('logoEntrada').hidden=false};setTimeout(()=>$('comSom').focus(),50)}else soltaEntrada()
-$('comSom').onclick=()=>{quisSom=true;som.ligar(true);som.acordar();semEntrada()};$('semSom').onclick=()=>{quisSom=true;semEntrada()}
+$('comSom').onclick=()=>{quisSom=true;som.ligar(true);som.acordar();moveSozinho();semEntrada()};$('semSom').onclick=()=>{quisSom=true;moveSozinho();semEntrada()}
 // passeio automático
 const TOCAR='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',PAUSA='<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg>'
 const passeio=new Passeio(visor,{som,ocupado:()=>$('cartao').open,mudou:(e,i,ps,chegou)=>{
@@ -1159,8 +1159,8 @@ function baixarPdf(u,t){const a=document.createElement('a');a.href=u;a.download=
 function abrirPdf(u){if(u.startsWith('data:')){const b=atob(u.slice(u.indexOf(',')+1)),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);u=URL.createObjectURL(new Blob([a],{type:'application/pdf'}));setTimeout(()=>URL.revokeObjectURL(u),6e5)}open(u,'_blank')}
 $('cartao').addEventListener('close',()=>{$('cartao').querySelector('.m').replaceChildren();$('cartao').onkeydown=null;som.segurar('cartao',false)});$('cartao').addEventListener('click',e=>{if(e.target===$('cartao'))$('cartao').close()});$('fechar').onclick=()=>$('cartao').close()
 // mover com o celular: a câmera acompanha o aparelho. Quem arrasta a foto muda o rumo e o celular continua a partir dali
-let move=null
-function movendo(e){if(e.alpha==null)return;const R=Math.PI/180,a=e.alpha*R,b=e.beta*R,g=e.gamma*R,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g)
+let move=null,tentouMove=false
+function movendo(e){if(e.alpha==null)return;move.viu=true;const R=Math.PI/180,a=e.alpha*R,b=e.beta*R,g=e.gamma*R,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b),cg=Math.cos(g),sg=Math.sin(g)
  const x=-(ca*sg+sa*sb*cg),y=-(sa*sg-ca*sb*cg),z=-cb*cg,rumo=Math.atan2(x,y)/R,olha=Math.asin(Math.max(-1,Math.min(1,z)))/R,v=visor.vista
  if(visor.trans||visor.anim||visor.planetando){move.d=null;return}
  if(move.d==null)move.d=angulo(v.yaw-rumo);else if(move.u!=null&&Math.abs(angulo(v.yaw-move.u))>.05)move.d=angulo(move.d+v.yaw-move.u)
@@ -1169,7 +1169,10 @@ async function ligarMove(on){
  if(on&&typeof DeviceOrientationEvent.requestPermission==='function'){try{if(await DeviceOrientationEvent.requestPermission()!=='granted')return}catch{return}}
  if(on){move={d:null,u:null};visor.girar(false);addEventListener('deviceorientation',movendo)}else{removeEventListener('deviceorientation',movendo);move=null}
  $('bMove').classList.toggle('on',on);$('bMove').setAttribute('aria-pressed',on)}
-$('bMove').hidden=!('DeviceOrientationEvent' in window)||!matchMedia('(pointer:coarse)').matches;$('bMove').onclick=()=>ligarMove(!move)
+$('bMove').hidden=!('DeviceOrientationEvent' in window)||!matchMedia('(pointer:coarse)').matches;$('bMove').onclick=()=>{tentouMove=true;ligarMove(!move)}
+// já começa ligado: no Android sozinho; no iPhone a permissão só pode ser pedida num toque (a resposta do som ou o primeiro toque na foto)
+async function moveSozinho(){if(tentouMove||$('bMove').hidden||visor.calmo)return;tentouMove=true;await ligarMove(true);const m=move;if(m)setTimeout(()=>{if(move===m&&!m.viu&&!vr){ligarMove(false);if(T.config.autogiro&&passeio.estado==='parado')visor.girar(true)}},2500)}
+if($('entrada').hidden){if(typeof window.DeviceOrientationEvent?.requestPermission==='function')addEventListener('click',e=>{if(!e.target.closest?.('#bMove,#bOculos'))moveSozinho()},{once:true});else escolha.then(moveSozinho)}
 // óculos de realidade virtual (tipo Cardboard): tela dividida, a cena segue o celular e a pessoa anda olhando 1,6 s para a seta
 let vr=null
 const olhos=[...document.querySelectorAll('#vr .olho')]
@@ -1196,9 +1199,9 @@ visor.on('vazio',d=>{if(T.config.clicarAndar===false||!visor.cena||visor.oculos|
  if(melhor)visor.ir(melhor.para,{seta:melhor})})
 async function ligarVr(on){
  if(on)visor.comparar(false)
- if(on){vr={alvo:null,t0:0,fov:visor.vista.fov};document.body.classList.add('oculos');$('vr').hidden=false;try{await document.documentElement.requestFullscreen?.()}catch{}try{await screen.orientation?.lock?.('landscape')}catch{}
+ if(on){vr={alvo:null,t0:0,fov:visor.vista.fov,tinha:!!move};document.body.classList.add('oculos');$('vr').hidden=false;try{await document.documentElement.requestFullscreen?.()}catch{}try{await screen.orientation?.lock?.('landscape')}catch{}
   visor.planetando=false;await new Promise(r=>setTimeout(r,60));visor.oculos=true;visor.vista.fov=90;visor.girar(false);if(!move)await ligarMove(true);vr.laco=setInterval(desenhaVr,50)}
- else if(vr){clearInterval(vr.laco);visor.oculos=false;visor.vista.fov=vr.fov;vr=null;document.body.classList.remove('oculos');$('vr').hidden=true;$('sairVr').hidden=true;try{screen.orientation?.unlock?.()}catch{}if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});await ligarMove(false)}
+ else if(vr){clearInterval(vr.laco);visor.oculos=false;visor.vista.fov=vr.fov;const tinha=vr.tinha;vr=null;document.body.classList.remove('oculos');$('vr').hidden=true;$('sairVr').hidden=true;try{screen.orientation?.unlock?.()}catch{}if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});if(!tinha)await ligarMove(false)}
  visor.sujo=true}
 $('bOculos').hidden=$('bMove').hidden;$('bOculos').onclick=()=>ligarVr(true)
 $('vr').addEventListener('click',e=>{if(e.target===$('sairVr'))return;const b=$('sairVr');b.hidden=false;clearTimeout(b.t);b.t=setTimeout(()=>b.hidden=true,3000)});$('sairVr').onclick=()=>ligarVr(false)
@@ -1214,5 +1217,5 @@ const doLink=()=>T.cenas.find(c=>c.id===location.hash.slice(1))
 // trocar o #ambiente na mesma aba também navega; um endereço que não existe volta para o ambiente atual
 addEventListener('hashchange',()=>{const c=doLink();if(c){if(c.id!==visor.destino)visor.ir(c.id)}})
 const doLink0=doLink(),ini=doLink0||T.cenas.find(c=>c.id===T.inicial)||T.cenas[0]
-if(ini)visor.ir(ini.id,{...ini.vista,corte:true}).then(()=>escolha).then(()=>T.config.planeta&&!doLink0&&!(T.passeio?.auto)?visor.planeta():0).then(()=>{if(T.passeio?.auto&&!doLink0&&passeio.estado==='parado')passeio.tocar(0);else if(T.config.autogiro)visor.girar(true)});else $('onde').textContent='Tour sem fotos ainda'
+if(ini)visor.ir(ini.id,{...ini.vista,corte:true}).then(()=>escolha).then(()=>T.config.planeta&&!doLink0&&!(T.passeio?.auto)?visor.planeta():0).then(()=>{if(T.passeio?.auto&&!doLink0&&passeio.estado==='parado')passeio.tocar(0);else if(T.config.autogiro&&!move)visor.girar(true)});else $('onde').textContent='Tour sem fotos ainda'
 </script></body></html>
